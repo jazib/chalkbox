@@ -55,8 +55,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         refreshTrust()
-        if !model.isTrusted {
+        GettingStarted.applyDefault(firstRun: model.didSeed)
+        if !model.isTrusted || model.didSeed {
             settings.show()
+        }
+        if !model.isTrusted {
             Accessibility.prompt()
             watchForTrust()
         }
@@ -133,6 +136,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 menu.addItem(item)
             }
         }
+        let restore = action("Restore Previous Size", #selector(restoreWindow))
+        restore.setShortcut(model.config.restoreShortcut?.shortcut)
+        restore.isEnabled = model.isTrusted && model.canRestore(menuTargetWindow)
+        menu.addItem(restore)
         menu.addItem(.separator())
 
         let edit = action("Edit Boxes…", #selector(openEditor))
@@ -167,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.apply(box, to: menuTargetWindow)
     }
 
+    @objc private func restoreWindow() { model.restore(menuTargetWindow) }
     @objc private func openEditor() { editor.show() }
     @objc private func openPicker() { picker.show(for: menuTargetWindow) }
     @objc private func openSettings() { settings.show() }

@@ -114,7 +114,7 @@ private func approx(_ a: UnitRect, _ b: UnitRect) -> Bool {
 
     @Test func saveThenLoadRoundTrips() throws {
         let store = tempStore()
-        var config = BoxesConfig.seed
+        var config = BoxesConfig.seed(aspectRatio: 2.4)
         config.boxes[0].display = .specific("37D8832A-2D66-02CA-B9F7-8F30A301B230")
         config.boxes[1].shortcut = KeyCombo(keyCode: 18, modifiers: 6144)
         config.pickerShortcut = KeyCombo(keyCode: 49, modifiers: 6144)

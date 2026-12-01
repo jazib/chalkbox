@@ -5,6 +5,7 @@ import KeyboardShortcuts
 extension KeyboardShortcuts.Name {
     static let picker = Self("picker")
     static let editor = Self("editor")
+    static let restore = Self("restore")
 
     static func box(_ box: Box) -> Self { Self(box.shortcutName) }
 }
@@ -39,6 +40,7 @@ final class ShortcutManager {
         var signature: [String: KeyCombo?] = [
             KeyboardShortcuts.Name.picker.rawValue: config.pickerShortcut,
             KeyboardShortcuts.Name.editor.rawValue: config.editorShortcut,
+            KeyboardShortcuts.Name.restore.rawValue: config.restoreShortcut,
         ]
         for box in config.boxes { signature[box.shortcutName] = box.shortcut }
         guard signature != lastSignature else { return }
@@ -57,6 +59,7 @@ final class ShortcutManager {
 
         KeyboardShortcuts.onKeyDown(for: .picker) { [onPicker] in onPicker() }
         KeyboardShortcuts.onKeyDown(for: .editor) { [onEditor] in onEditor() }
+        KeyboardShortcuts.onKeyDown(for: .restore) { [weak model] in model?.restore() }
         for box in config.boxes where box.shortcut != nil {
             let id = box.id
             KeyboardShortcuts.onKeyDown(for: .box(box)) { [weak model] in

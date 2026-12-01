@@ -95,6 +95,8 @@ public struct BoxesConfig: Codable, Equatable, Sendable {
     public var gap: Double
     public var pickerShortcut: KeyCombo?
     public var editorShortcut: KeyCombo?
+    /// Puts the focused window back where it was before it was moved into a box.
+    public var restoreShortcut: KeyCombo?
     /// Hold Shift while dragging a window to snap it into the box under the cursor.
     public var dragSnapEnabled: Bool
     public var boxes: [Box]
@@ -106,6 +108,7 @@ public struct BoxesConfig: Codable, Equatable, Sendable {
         gap: Double = 0,
         pickerShortcut: KeyCombo? = nil,
         editorShortcut: KeyCombo? = nil,
+        restoreShortcut: KeyCombo? = nil,
         dragSnapEnabled: Bool = true,
         boxes: [Box] = []
     ) {
@@ -115,6 +118,7 @@ public struct BoxesConfig: Codable, Equatable, Sendable {
         self.gap = gap
         self.pickerShortcut = pickerShortcut
         self.editorShortcut = editorShortcut
+        self.restoreShortcut = restoreShortcut
         self.dragSnapEnabled = dragSnapEnabled
         self.boxes = boxes
     }
@@ -127,19 +131,8 @@ public struct BoxesConfig: Codable, Equatable, Sendable {
         gap = try c.decodeIfPresent(Double.self, forKey: .gap) ?? 0
         pickerShortcut = try c.decodeIfPresent(KeyCombo.self, forKey: .pickerShortcut)
         editorShortcut = try c.decodeIfPresent(KeyCombo.self, forKey: .editorShortcut)
+        restoreShortcut = try c.decodeIfPresent(KeyCombo.self, forKey: .restoreShortcut)
         dragSnapEnabled = try c.decodeIfPresent(Bool.self, forKey: .dragSnapEnabled) ?? true
         boxes = try c.decodeIfPresent([Box].self, forKey: .boxes) ?? []
-    }
-
-    /// Starting layout, tuned for an ultrawide main display: thirds, two-thirds and a centred half.
-    public static var seed: BoxesConfig {
-        BoxesConfig(boxes: [
-            Box(name: "Left third", rect: UnitRect(x: 0, y: 0, w: 1.0 / 3, h: 1)),
-            Box(name: "Center third", rect: UnitRect(x: 1.0 / 3, y: 0, w: 1.0 / 3, h: 1)),
-            Box(name: "Right third", rect: UnitRect(x: 2.0 / 3, y: 0, w: 1.0 / 3, h: 1)),
-            Box(name: "Left two-thirds", rect: UnitRect(x: 0, y: 0, w: 2.0 / 3, h: 1)),
-            Box(name: "Right two-thirds", rect: UnitRect(x: 1.0 / 3, y: 0, w: 2.0 / 3, h: 1)),
-            Box(name: "Center half", rect: UnitRect(x: 0.25, y: 0, w: 0.5, h: 1)),
-        ])
     }
 }

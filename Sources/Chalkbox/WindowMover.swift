@@ -21,12 +21,13 @@ enum WindowMover {
     }
 
     /// Move `window` into `rect` (fractions of the target screen's visible frame).
+    /// Returns the frame it was sent to, in AX coordinates.
     static func move(
         _ window: AXUIElement,
         to rect: UnitRect,
         display: DisplayRef,
         gap: Double
-    ) -> Result<Void, Failure> {
+    ) -> Result<CGRect, Failure> {
         guard Accessibility.isTrusted else { return .failure(.notTrusted) }
         guard let current = window.axFrame else { return .failure(.noWindow) }
         guard let primaryMaxY = NSScreen.primary?.frame.maxY else { return .failure(.noScreen) }
@@ -40,21 +41,30 @@ enum WindowMover {
         )
         let target = Geometry.axRect(fromCocoa: cocoa, primaryMaxY: primaryMaxY).integral
 
-        if window.attribute("AXFullScreen") as Bool? == true {
+        place(window, at: target)
+        return .success(target)
+    }
+
+    static func apply(_ box: Box, to window: AXUIElement, gap: Double) -> Result<CGRect, Failure> {
+        move(window, to: box.rect, display: box.display, gap: gap)
+    }
+
+    static func isFullScreen(_ window: AXUIElement) -> Bool {
+        window.attribute("AXFullScreen") as Bool? == true
+    }
+
+    /// Put `window` at `frame` (AX coordinates), taking it out of full screen first if needed.
+    static func place(_ window: AXUIElement, at frame: CGRect) {
+        if isFullScreen(window) {
             window.set("AXFullScreen", kCFBooleanFalse)
             // Leaving full screen animates; wait before resizing.
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(800))
-                setFrame(window, target)
+                setFrame(window, frame)
             }
-            return .success(())
+            return
         }
-        setFrame(window, target)
-        return .success(())
-    }
-
-    static func apply(_ box: Box, to window: AXUIElement, gap: Double) -> Result<Void, Failure> {
-        move(window, to: box.rect, display: box.display, gap: gap)
+        setFrame(window, frame)
     }
 
     /// Size → position → size, so moving between displays of different sizes isn't clamped.

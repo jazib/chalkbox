@@ -15,11 +15,15 @@ Chalkbox makes no network requests. There is no telemetry, no update check and n
   click a tile.
 - **Drag to snap.** Hold ⇧ Shift while dragging a window; the boxes appear and the one under the
   cursor highlights. Let go to snap. Release ⇧ first, or press Esc, to cancel.
+- **Restore previous size.** One shortcut or menu item puts a window back where it was before
+  Chalkbox moved it.
+- **Presets.** Add halves, thirds, two-thirds, quarters, full screen or a centred half from
+  Settings without drawing them. A first launch starts with a set that fits your display.
 - **Multi-monitor.** A box belongs to one display or to "any display".
 - **Launch at login.** On by default; toggle it in Settings → Startup.
 - **Plain JSON config** at `~/Library/Application Support/Chalkbox/boxes.json`. Boxes are stored as
-  fractions of the screen, so they survive resolution changes. Copy the file to move your layout
-  to another Mac.
+  fractions of the screen, so they survive resolution changes. Settings → Storage has Export and
+  Import for moving a layout to another Mac or sharing it.
 
 ## Requirements
 
@@ -78,6 +82,7 @@ the Accessibility API does not work in the App Store sandbox.
 ```sh
 swift build
 swift test
+swift scripts/make-icon.swift   # regenerate Resources/AppIcon.icns after changing the artwork
 ```
 
 The pure layout logic lives in `ChalkboxCore` and is unit-tested; the AppKit app is in `Chalkbox`.

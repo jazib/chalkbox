@@ -106,10 +106,11 @@ final class DragSnapController {
         guard let drag, drag.isWindowDrag, !drag.cancelled,
               let window = drag.window, let id = drag.target, let box = model.box(id)
         else { return }
+        let origin = drag.initialFrame
         // Let the app finish its own drag before resizing.
         Task { @MainActor [model] in
             try? await Task.sleep(for: .milliseconds(60))
-            model.apply(box, to: window)
+            model.apply(box, to: window, from: origin)
         }
     }
 

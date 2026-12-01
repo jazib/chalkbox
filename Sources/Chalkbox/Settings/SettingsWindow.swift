@@ -33,6 +33,8 @@ final class SettingsWindowController {
 struct SettingsView: View {
     let model: AppModel
     let editor: EditorController
+    @State private var presetNote: String?
+    @State private var storageNote: String?
 
     var body: some View {
         Form {
@@ -43,6 +45,7 @@ struct SettingsView: View {
                 )
                 .foregroundStyle(.secondary)
             }
+            GettingStartedSection(model: model, editor: editor)
             if let error = model.storeError {
                 Section {
                     Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
@@ -57,6 +60,15 @@ struct SettingsView: View {
                 }
                 HStack {
                     Button("Open Box Editor…") { editor.show() }
+                    Menu("Add Preset") {
+                        ForEach(LayoutPreset.allCases) { preset in
+                            Button(preset.title) { add(preset) }
+                        }
+                    }
+                    .fixedSize()
+                    if let presetNote {
+                        Text(presetNote).font(.callout).foregroundStyle(.secondary)
+                    }
                     Spacer()
                 }
             }
@@ -69,6 +81,11 @@ struct SettingsView: View {
                 LabeledContent("Open box editor") {
                     KeyboardShortcuts.Recorder(for: .editor) { shortcut in
                         model.update { $0.editorShortcut = shortcut.map(KeyCombo.init) }
+                    }
+                }
+                LabeledContent("Restore previous size") {
+                    KeyboardShortcuts.Recorder(for: .restore) { shortcut in
+                        model.update { $0.restoreShortcut = shortcut.map(KeyCombo.init) }
                     }
                 }
             }
@@ -107,6 +124,11 @@ struct SettingsView: View {
                         NSWorkspace.shared.activateFileViewerSelecting([model.store.url])
                     }
                     Button("Reload from disk") { model.reload() }
+                    Button("Export…") { exportLayout() }
+                    Button("Import…") { importLayout() }
+                }
+                if let storageNote {
+                    Text(storageNote).font(.callout).foregroundStyle(.secondary)
                 }
             }
             Section("Accessibility") {
@@ -126,6 +148,56 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(minWidth: 720, minHeight: 420)
+    }
+
+    private func add(_ preset: LayoutPreset) {
+        var added = 0
+        model.update { added = $0.add(preset) }
+        presetNote = added == 0
+            ? "\(preset.title): already in your boxes"
+            : "Added \(added) \(added == 1 ? "box" : "boxes")"
+    }
+
+    private func exportLayout() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "chalkbox-layout.json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try model.exportConfig(to: url)
+            storageNote = "Exported to \(url.lastPathComponent)"
+        } catch {
+            storageNote = "Export failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func importLayout() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let imported: BoxesConfig
+        do {
+            imported = try model.readConfig(at: url)
+        } catch {
+            storageNote = "Import failed: \(String(describing: error))"
+            return
+        }
+        let pinnedElsewhere = imported.boxes.filter { !$0.display.isConnected }.count
+        let alert = NSAlert()
+        alert.messageText = "Replace your layout with \(url.lastPathComponent)?"
+        var info = "Your \(model.config.boxes.count) boxes, shortcuts and grid settings will be replaced by the "
+            + "\(imported.boxes.count) boxes in this file. The current file is kept as boxes.json.bak."
+        if pinnedElsewhere > 0 {
+            info += "\n\n\(pinnedElsewhere) of the imported boxes are pinned to a display that is not "
+                + "connected to this Mac. They stay hidden until you pick a display for them under Boxes."
+        }
+        alert.informativeText = info
+        alert.addButton(withTitle: "Replace")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        model.replaceConfig(with: imported)
+        storageNote = model.storeError ?? "Imported \(imported.boxes.count) boxes"
     }
 
     private func binding<T>(_ keyPath: WritableKeyPath<BoxesConfig, T>) -> Binding<T> {

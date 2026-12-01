@@ -15,6 +15,9 @@ final class AppModel {
     /// disabled so a hand-edited file with a typo is never overwritten.
     private(set) var storeError: String?
     private var loadFailed = false
+    /// True when this launch created boxes.json, i.e. it is the first run on this Mac.
+    private(set) var didSeed = false
+    @ObservationIgnored private var history = SnapHistory<AXUIElement>()
     var isTrusted = Accessibility.isTrusted
 
     let store: BoxStore
@@ -33,8 +36,9 @@ final class AppModel {
             if let loaded = try store.load() {
                 config = loaded
             } else {
-                config = .seed
+                config = .seed(aspectRatio: Self.mainAspectRatio)
                 try store.save(config)
+                didSeed = true
             }
             storeError = nil
             loadFailed = false
@@ -51,6 +55,39 @@ final class AppModel {
         mutate(&next)
         guard next != config else { return }
         config = next
+        save()
+        onChange?()
+    }
+
+    /// Width / height of the display with the menu bar.
+    private static var mainAspectRatio: Double {
+        guard let frame = NSScreen.primary?.frame, frame.height > 0 else { return 1.6 }
+        return frame.width / frame.height
+    }
+
+    // MARK: Import / export
+
+    func exportConfig(to url: URL) throws {
+        try BoxStore(url: url).save(config)
+    }
+
+    /// Reads and validates a layout file without applying it.
+    func readConfig(at url: URL) throws -> BoxesConfig {
+        guard let imported = try BoxStore(url: url).load() else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return imported
+    }
+
+    /// Replaces the whole config. The file being replaced is kept next to it as `boxes.json.bak`.
+    func replaceConfig(with imported: BoxesConfig) {
+        let backup = store.url.appendingPathExtension("bak")
+        if store.exists {
+            try? FileManager.default.removeItem(at: backup)
+            try? FileManager.default.copyItem(at: store.url, to: backup)
+        }
+        config = imported
+        loadFailed = false
         save()
         onChange?()
     }
@@ -94,14 +131,45 @@ final class AppModel {
 
     // MARK: Applying
 
-    func apply(_ box: Box, to window: AXUIElement? = nil) {
+    /// `origin` is where the window was before the user started moving it, when the caller knows
+    /// better than the window's current frame (drag-to-snap). It is what a later restore returns to.
+    func apply(_ box: Box, to window: AXUIElement? = nil, from origin: CGRect? = nil) {
         guard let window = window ?? Accessibility.focusedWindow() else {
             NSSound.beep()
             return
         }
-        if case .failure(let failure) = WindowMover.apply(box, to: window, gap: config.gap) {
+        let before = origin ?? window.axFrame
+        let wasFullScreen = WindowMover.isFullScreen(window)
+        switch WindowMover.apply(box, to: window, gap: config.gap) {
+        case .success(let target):
+            // A full-screen frame is not worth restoring to, so it is not recorded.
+            if let before, !wasFullScreen {
+                // Read the frame back: apps may clamp or round the size they were asked for.
+                history.recordSnap(window, from: before, to: window.axFrame ?? target)
+            }
+        case .failure(let failure):
             log.error("apply \(box.name, privacy: .public) failed: \(failure.description, privacy: .public)")
             NSSound.beep()
         }
+    }
+
+    // MARK: Restoring
+
+    /// Whether `window` was moved into a box by Chalkbox and can be put back.
+    func canRestore(_ window: AXUIElement?) -> Bool {
+        guard let window else { return false }
+        return history.original(for: window) != nil
+    }
+
+    /// Puts the window back to the frame it had before it was first moved into a box.
+    func restore(_ window: AXUIElement? = nil) {
+        guard Accessibility.isTrusted,
+              let window = window ?? Accessibility.focusedWindow(),
+              let frame = history.takeOriginal(for: window)
+        else {
+            NSSound.beep()
+            return
+        }
+        WindowMover.place(window, at: frame)
     }
 }
