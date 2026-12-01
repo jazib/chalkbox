@@ -117,9 +117,9 @@ final class AppModel {
         update { $0.boxes.removeAll { $0.id == id } }
     }
 
-    /// Boxes that show on `screen`: those for any display plus those pinned to it.
+    /// Boxes that show on `screen`: active ones for any display plus active ones pinned to it.
     func boxes(on screen: NSScreen) -> [Box] {
-        config.boxes.filter { $0.display.matches(screen) }
+        config.activeBoxes.filter { $0.display.matches(screen) }
     }
 
     func nextBoxName() -> String {
@@ -127,6 +127,24 @@ final class AppModel {
         var n = config.boxes.count + 1
         while names.contains("Box \(n)") { n += 1 }
         return "Box \(n)"
+    }
+
+    // MARK: Box sets
+
+    func activateSet(_ id: UUID) {
+        guard config.activeSetID != id else { return }
+        update { $0.activeSet = id }
+        announceActiveSet()
+    }
+
+    func activateNextSet() {
+        var switched = false
+        update { switched = $0.activateNextSet() != nil }
+        if switched { announceActiveSet() } else { NSSound.beep() }
+    }
+
+    private func announceActiveSet() {
+        if let name = config.activeSetName { Toast.show(name, symbol: "rectangle.3.group") }
     }
 
     // MARK: Applying

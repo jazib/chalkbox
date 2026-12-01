@@ -65,14 +65,17 @@ extension UnitRect {
 }
 
 extension BoxesConfig {
-    /// Appends the preset's boxes, skipping any whose rectangle already exists as an "any display"
-    /// box. Returns how many were added.
+    /// Appends the preset's boxes to the active set, skipping any whose rectangle already exists
+    /// as an active "any display" box. Returns how many were added.
     @discardableResult
     public mutating func add(_ preset: LayoutPreset) -> Int {
         var added = 0
-        for box in preset.boxes {
-            let exists = boxes.contains { $0.display == .any && $0.rect.isClose(to: box.rect) }
+        for var box in preset.boxes {
+            let exists = boxes.contains {
+                isActive($0) && $0.display == .any && $0.rect.isClose(to: box.rect)
+            }
             if !exists {
+                box.set = activeSetID
                 boxes.append(box)
                 added += 1
             }

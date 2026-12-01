@@ -122,7 +122,8 @@ final class EditorController {
         let box = Box(
             name: model.nextBoxName(),
             rect: rect,
-            display: screen.uuid.map(DisplayRef.specific) ?? .any
+            display: screen.uuid.map(DisplayRef.specific) ?? .any,
+            set: model.config.activeSetID
         )
         commit { $0.append(box) }
         state.selection = box.id
@@ -166,6 +167,13 @@ final class EditorController {
         state.undoStack.append(model.config.boxes)
         model.update { $0.boxes = next }
         if let s = state.selection, !next.contains(where: { $0.id == s }) { state.selection = nil }
+    }
+
+    /// Switches which set the editor (and the rest of the app) shows.
+    func setActiveSet(_ id: UUID) {
+        canvases.forEach { $0.endRename(commit: true) }
+        state.selection = nil
+        model.update { $0.activeSet = id }
     }
 
     func setGrid(columns: Int, rows: Int) {

@@ -57,19 +57,23 @@ public struct Box: Codable, Identifiable, Equatable, Hashable, Sendable {
     public var rect: UnitRect
     public var display: DisplayRef
     public var shortcut: KeyCombo?
+    /// The box set this box belongs to. Nil means it is part of every set.
+    public var set: UUID?
 
     public init(
         id: UUID = UUID(),
         name: String,
         rect: UnitRect,
         display: DisplayRef = .any,
-        shortcut: KeyCombo? = nil
+        shortcut: KeyCombo? = nil,
+        set: UUID? = nil
     ) {
         self.id = id
         self.name = name
         self.rect = rect
         self.display = display
         self.shortcut = shortcut
+        self.set = set
     }
 
     /// Name under which the box's hotkey is registered with KeyboardShortcuts.
@@ -82,6 +86,7 @@ public struct Box: Codable, Identifiable, Equatable, Hashable, Sendable {
         rect = try c.decode(UnitRect.self, forKey: .rect)
         display = try c.decodeIfPresent(DisplayRef.self, forKey: .display) ?? .any
         shortcut = try c.decodeIfPresent(KeyCombo.self, forKey: .shortcut)
+        set = try c.decodeIfPresent(UUID.self, forKey: .set)
     }
 }
 
@@ -97,8 +102,14 @@ public struct BoxesConfig: Codable, Equatable, Sendable {
     public var editorShortcut: KeyCombo?
     /// Puts the focused window back where it was before it was moved into a box.
     public var restoreShortcut: KeyCombo?
+    /// Switches to the next box set.
+    public var nextSetShortcut: KeyCombo?
     /// Hold Shift while dragging a window to snap it into the box under the cursor.
     public var dragSnapEnabled: Bool
+    /// Named groups of boxes. Empty means sets are not in use and every box is active.
+    public var sets: [BoxSet]
+    /// Id of the set in use. Read it through `activeSetID`, which handles a missing set.
+    public var activeSet: UUID?
     public var boxes: [Box]
 
     public init(
@@ -109,7 +120,10 @@ public struct BoxesConfig: Codable, Equatable, Sendable {
         pickerShortcut: KeyCombo? = nil,
         editorShortcut: KeyCombo? = nil,
         restoreShortcut: KeyCombo? = nil,
+        nextSetShortcut: KeyCombo? = nil,
         dragSnapEnabled: Bool = true,
+        sets: [BoxSet] = [],
+        activeSet: UUID? = nil,
         boxes: [Box] = []
     ) {
         self.version = version
@@ -119,7 +133,10 @@ public struct BoxesConfig: Codable, Equatable, Sendable {
         self.pickerShortcut = pickerShortcut
         self.editorShortcut = editorShortcut
         self.restoreShortcut = restoreShortcut
+        self.nextSetShortcut = nextSetShortcut
         self.dragSnapEnabled = dragSnapEnabled
+        self.sets = sets
+        self.activeSet = activeSet
         self.boxes = boxes
     }
 
@@ -132,7 +149,10 @@ public struct BoxesConfig: Codable, Equatable, Sendable {
         pickerShortcut = try c.decodeIfPresent(KeyCombo.self, forKey: .pickerShortcut)
         editorShortcut = try c.decodeIfPresent(KeyCombo.self, forKey: .editorShortcut)
         restoreShortcut = try c.decodeIfPresent(KeyCombo.self, forKey: .restoreShortcut)
+        nextSetShortcut = try c.decodeIfPresent(KeyCombo.self, forKey: .nextSetShortcut)
         dragSnapEnabled = try c.decodeIfPresent(Bool.self, forKey: .dragSnapEnabled) ?? true
+        sets = try c.decodeIfPresent([BoxSet].self, forKey: .sets) ?? []
+        activeSet = try c.decodeIfPresent(UUID.self, forKey: .activeSet)
         boxes = try c.decodeIfPresent([Box].self, forKey: .boxes) ?? []
     }
 }

@@ -72,6 +72,22 @@ struct SettingsView: View {
                     Spacer()
                 }
             }
+            Section("Box sets") {
+                if model.config.sets.isEmpty {
+                    Text("Sets are separate layouts, such as “Coding” and “Meeting”, that you switch between. Your current boxes move into a set named “Default” when you add the first one.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(model.config.sets) { set in
+                    SetRow(model: model, set: set)
+                }
+                HStack {
+                    Button("New Set") {
+                        model.update { $0.addSet(named: $0.nextSetName()) }
+                    }
+                    Spacer()
+                }
+            }
             Section("Shortcuts") {
                 LabeledContent("Show picker") {
                     KeyboardShortcuts.Recorder(for: .picker) { shortcut in
@@ -86,6 +102,11 @@ struct SettingsView: View {
                 LabeledContent("Restore previous size") {
                     KeyboardShortcuts.Recorder(for: .restore) { shortcut in
                         model.update { $0.restoreShortcut = shortcut.map(KeyCombo.init) }
+                    }
+                }
+                LabeledContent("Next box set") {
+                    KeyboardShortcuts.Recorder(for: .nextSet) { shortcut in
+                        model.update { $0.nextSetShortcut = shortcut.map(KeyCombo.init) }
                     }
                 }
             }
@@ -234,6 +255,51 @@ private struct StartupSection: View {
     }
 }
 
+private struct SetRow: View {
+    let model: AppModel
+    let set: BoxSet
+    @State private var name: String = ""
+
+    private var isActive: Bool { model.config.activeSetID == set.id }
+    private var boxCount: Int { model.config.boxes.filter { $0.set == set.id }.count }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            TextField("Name", text: $name)
+                .labelsHidden()
+                .frame(width: 180)
+                .onAppear { name = set.name }
+                .onChange(of: set.name) { _, new in name = new }
+                .onSubmit(commitName)
+            Text("\(boxCount) \(boxCount == 1 ? "box" : "boxes")")
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.secondary)
+            Spacer()
+            if isActive {
+                Label("Active", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            } else {
+                Button("Make Active") { model.activateSet(set.id) }
+            }
+            Button(role: .destructive) {
+                model.update { $0.removeSet(set.id) }
+            } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(.borderless)
+            .help("Delete the set. Its boxes are kept and become part of every set.")
+        }
+        .onDisappear(perform: commitName)
+    }
+
+    private func commitName() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != set.name else { return }
+        model.update { config in
+            if let i = config.sets.firstIndex(where: { $0.id == set.id }) { config.sets[i].name = trimmed }
+        }
+    }
+}
+
 private struct BoxRow: View {
     let model: AppModel
     let box: Box
@@ -264,6 +330,20 @@ private struct BoxRow: View {
             }
             .labelsHidden()
             .frame(width: 200)
+
+            if !model.config.sets.isEmpty {
+                Picker("Set", selection: Binding(
+                    get: { model.config.sets.contains { $0.id == box.set } ? box.set : nil },
+                    set: { value in model.updateBox(box.id) { $0.set = value } }
+                )) {
+                    Text("All sets").tag(UUID?.none)
+                    ForEach(model.config.sets) { set in
+                        Text(set.name).tag(Optional(set.id))
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 130)
+            }
 
             KeyboardShortcuts.Recorder(for: .box(box)) { shortcut in
                 model.updateBox(box.id) { $0.shortcut = shortcut.map(KeyCombo.init) }

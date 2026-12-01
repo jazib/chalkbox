@@ -55,7 +55,7 @@ final class EditorCanvasView: NSView, NSTextFieldDelegate {
     private var usableRect: CGRect { screen.visibleRect }
 
     private var boxes: [Box] {
-        (model?.config.boxes ?? []).filter(screen.shows)
+        (model?.config.activeBoxes ?? []).filter(screen.shows)
     }
 
     private func viewRect(_ unit: UnitRect) -> CGRect {

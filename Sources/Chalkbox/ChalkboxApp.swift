@@ -115,7 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         let windowScreen = menuTargetWindow?.axFrame.flatMap(NSScreen.bestScreen(forAX:))
-        let boxes = model.config.boxes.filter { $0.display.isConnected }
+        let boxes = model.config.activeBoxes.filter { $0.display.isConnected }
         if boxes.isEmpty {
             menu.addItem(disabled: "No boxes yet — use Edit Boxes…")
         } else {
@@ -142,6 +142,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(restore)
         menu.addItem(.separator())
 
+        if !model.config.sets.isEmpty {
+            let sets = NSMenuItem(title: "Box Set", action: nil, keyEquivalent: "")
+            let submenu = NSMenu()
+            submenu.autoenablesItems = false
+            for set in model.config.sets {
+                let item = action(set.name, #selector(activateSet(_:)))
+                item.representedObject = set.id
+                item.state = set.id == model.config.activeSetID ? .on : .off
+                submenu.addItem(item)
+            }
+            if model.config.sets.count > 1 {
+                submenu.addItem(.separator())
+                let next = action("Next Set", #selector(nextSet))
+                next.setShortcut(model.config.nextSetShortcut?.shortcut)
+                submenu.addItem(next)
+            }
+            sets.submenu = submenu
+            menu.addItem(sets)
+        }
         let edit = action("Edit Boxes…", #selector(openEditor))
         edit.setShortcut(model.config.editorShortcut?.shortcut)
         menu.addItem(edit)
@@ -175,6 +194,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func restoreWindow() { model.restore(menuTargetWindow) }
+    @objc private func activateSet(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        model.activateSet(id)
+    }
+
+    @objc private func nextSet() { model.activateNextSet() }
     @objc private func openEditor() { editor.show() }
     @objc private func openPicker() { picker.show(for: menuTargetWindow) }
     @objc private func openSettings() { settings.show() }

@@ -19,6 +19,8 @@ Chalkbox makes no network requests. There is no telemetry, no update check and n
   Chalkbox moved it.
 - **Presets.** Add halves, thirds, two-thirds, quarters, full screen or a centred half from
   Settings without drawing them. A first launch starts with a set that fits your display.
+- **Box sets.** Keep separate layouts, such as "Coding" and "Meeting", and switch between them
+  from the menu or with a shortcut. Two sets can reuse the same shortcuts.
 - **Multi-monitor.** A box belongs to one display or to "any display".
 - **Launch at login.** On by default; toggle it in Settings → Startup.
 - **Plain JSON config** at `~/Library/Application Support/Chalkbox/boxes.json`. Boxes are stored as

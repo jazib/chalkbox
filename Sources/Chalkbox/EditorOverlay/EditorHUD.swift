@@ -25,6 +25,10 @@ struct EditorHUD: View {
                     .foregroundStyle(.secondary)
             }
             Divider().frame(height: 22)
+            if !model.config.sets.isEmpty {
+                setControls
+                Divider().frame(height: 22)
+            }
             gridControls
             Button("Done") { controller.hide() }
         }
@@ -70,6 +74,25 @@ struct EditorHUD: View {
             Image(systemName: "trash")
         }
         .help("Delete box (⌫)")
+    }
+
+    /// Segmented, not a pop-up menu: a menu would open underneath the full-screen editor panel.
+    private var setControls: some View {
+        HStack(spacing: 6) {
+            Text("Set").foregroundStyle(.secondary)
+            Picker("Set", selection: Binding(
+                get: { model.config.activeSetID },
+                set: { id in if let id { controller.setActiveSet(id) } }
+            )) {
+                ForEach(model.config.sets) { set in
+                    Text(set.name).tag(Optional(set.id))
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .help("New boxes are added to the selected set.")
+        }
     }
 
     private var gridControls: some View {

@@ -6,6 +6,7 @@ extension KeyboardShortcuts.Name {
     static let picker = Self("picker")
     static let editor = Self("editor")
     static let restore = Self("restore")
+    static let nextSet = Self("next-set")
 
     static func box(_ box: Box) -> Self { Self(box.shortcutName) }
 }
@@ -41,6 +42,7 @@ final class ShortcutManager {
             KeyboardShortcuts.Name.picker.rawValue: config.pickerShortcut,
             KeyboardShortcuts.Name.editor.rawValue: config.editorShortcut,
             KeyboardShortcuts.Name.restore.rawValue: config.restoreShortcut,
+            KeyboardShortcuts.Name.nextSet.rawValue: config.nextSetShortcut,
         ]
         for box in config.boxes { signature[box.shortcutName] = box.shortcut }
         guard signature != lastSignature else { return }
@@ -60,10 +62,13 @@ final class ShortcutManager {
         KeyboardShortcuts.onKeyDown(for: .picker) { [onPicker] in onPicker() }
         KeyboardShortcuts.onKeyDown(for: .editor) { [onEditor] in onEditor() }
         KeyboardShortcuts.onKeyDown(for: .restore) { [weak model] in model?.restore() }
+        KeyboardShortcuts.onKeyDown(for: .nextSet) { [weak model] in model?.activateNextSet() }
         for box in config.boxes where box.shortcut != nil {
             let id = box.id
             KeyboardShortcuts.onKeyDown(for: .box(box)) { [weak model] in
-                guard let model, let box = model.box(id) else { return }
+                // Boxes in other sets keep their shortcut registered, so two sets can use the
+                // same keys; only the active box responds.
+                guard let model, let box = model.box(id), model.config.isActive(box) else { return }
                 model.apply(box)
             }
         }
