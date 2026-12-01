@@ -44,6 +44,33 @@ private let rightHalf = CGRect(x: 1720, y: 25, width: 1720, height: 1415)
         #expect(history.original(for: "w") == moved)
     }
 
+    @Test func positionSlackCoversADragThatAlreadyStarted() {
+        var history = SnapHistory<String>()
+        history.recordSnap("w", from: free, to: leftHalf)
+        let dragged = leftHalf.offsetBy(dx: 30, dy: 12)
+        history.recordSnap("w", from: dragged, to: rightHalf, positionSlack: 48)
+        #expect(history.original(for: "w") == free)
+    }
+
+    @Test func positionSlackDoesNotExcuseAResize() {
+        var history = SnapHistory<String>()
+        history.recordSnap("w", from: free, to: leftHalf)
+        let resized = leftHalf.insetBy(dx: 20, dy: 0)
+        history.recordSnap("w", from: resized, to: rightHalf, positionSlack: 48)
+        #expect(history.original(for: "w") == resized)
+    }
+
+    @Test func leavingFullScreenKeepsTheEarlierOriginal() {
+        var history = SnapHistory<String>()
+        history.recordSnap("w", from: free, to: leftHalf)
+        history.updateSnapped("w", to: rightHalf)
+        history.recordSnap("w", from: rightHalf, to: leftHalf)
+        #expect(history.original(for: "w") == free)
+
+        history.updateSnapped("unknown", to: rightHalf)
+        #expect(history.original(for: "unknown") == nil)
+    }
+
     @Test func windowsAreTrackedSeparately() {
         var history = SnapHistory<String>()
         history.recordSnap("a", from: free, to: leftHalf)

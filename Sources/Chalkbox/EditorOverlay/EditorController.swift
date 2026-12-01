@@ -21,6 +21,8 @@ final class EditorController {
     let state = EditorState()
     private var panels: [OverlayPanel] = []
     private var canvases: [EditorCanvasView] = []
+    /// The set the undo history and selection belong to.
+    private var shownSet: UUID?
 
     init(model: AppModel) {
         self.model = model
@@ -31,7 +33,10 @@ final class EditorController {
     func toggle() { isVisible ? hide() : show() }
 
     func show() {
-        if !isVisible { build() }
+        if !isVisible {
+            shownSet = model.config.activeSetID
+            build()
+        }
         focusPanelUnderMouse()
     }
 
@@ -94,6 +99,7 @@ final class EditorController {
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, self.isVisible else { return }
+                self.activeSetMayHaveChanged()
                 self.canvases.forEach { $0.refresh() }
                 self.observe()
             }
@@ -172,8 +178,20 @@ final class EditorController {
     /// Switches which set the editor (and the rest of the app) shows.
     func setActiveSet(_ id: UUID) {
         canvases.forEach { $0.endRename(commit: true) }
-        state.selection = nil
         model.update { $0.activeSet = id }
+        activeSetMayHaveChanged()
+    }
+
+    /// After a set switch from anywhere (toolbar, menu, shortcut), the selection and undo history
+    /// refer to boxes that are no longer on screen, so both are dropped.
+    private func activeSetMayHaveChanged() {
+        guard model.config.activeSetID != shownSet else { return }
+        shownSet = model.config.activeSetID
+        canvases.forEach { $0.endRename(commit: false) }
+        state.selection = nil
+        state.renaming = nil
+        state.undoStack = []
+        state.redoStack = []
     }
 
     func setGrid(columns: Int, rows: Int) {

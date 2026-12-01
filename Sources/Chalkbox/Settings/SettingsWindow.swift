@@ -188,7 +188,7 @@ struct SettingsView: View {
             try model.exportConfig(to: url)
             storageNote = "Exported to \(url.lastPathComponent)"
         } catch {
-            storageNote = "Export failed: \(error.localizedDescription)"
+            storageNote = "Export failed: \(String(describing: error))"
         }
     }
 
@@ -207,8 +207,11 @@ struct SettingsView: View {
         let pinnedElsewhere = imported.boxes.filter { !$0.display.isConnected }.count
         let alert = NSAlert()
         alert.messageText = "Replace your layout with \(url.lastPathComponent)?"
-        var info = "Your \(model.config.boxes.count) boxes, shortcuts and grid settings will be replaced by the "
-            + "\(imported.boxes.count) boxes in this file. The current file is kept as boxes.json.bak."
+        let current = model.loadFailed
+            ? "The current boxes.json, which could not be read,"
+            : "Your \(model.config.boxes.count) boxes, shortcuts and grid settings"
+        var info = "\(current) will be replaced by the \(imported.boxes.count) boxes in this file. "
+            + "A backup of the current file is kept next to it."
         if pinnedElsewhere > 0 {
             info += "\n\n\(pinnedElsewhere) of the imported boxes are pinned to a display that is not "
                 + "connected to this Mac. They stay hidden until you pick a display for them under Boxes."
@@ -217,8 +220,13 @@ struct SettingsView: View {
         alert.addButton(withTitle: "Replace")
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        model.replaceConfig(with: imported)
-        storageNote = model.storeError ?? "Imported \(imported.boxes.count) boxes"
+        do {
+            let backup = try model.replaceConfig(with: imported)
+            storageNote = model.storeError
+                ?? "Imported \(imported.boxes.count) boxes" + (backup.map { " · backup: \($0)" } ?? "")
+        } catch {
+            storageNote = "Import failed: \(String(describing: error))"
+        }
     }
 
     private func binding<T>(_ keyPath: WritableKeyPath<BoxesConfig, T>) -> Binding<T> {

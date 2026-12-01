@@ -67,8 +67,11 @@ final class ShortcutManager {
             let id = box.id
             KeyboardShortcuts.onKeyDown(for: .box(box)) { [weak model] in
                 // Boxes in other sets keep their shortcut registered, so two sets can use the
-                // same keys; only the active box responds.
-                guard let model, let box = model.box(id), model.config.isActive(box) else { return }
+                // same keys. Every box holding the pressed shortcut gets this callback; only the
+                // first active one in the list responds.
+                guard let model, let box = model.box(id),
+                      model.config.activeBoxes.first(where: { $0.shortcut == box.shortcut })?.id == id
+                else { return }
                 model.apply(box)
             }
         }

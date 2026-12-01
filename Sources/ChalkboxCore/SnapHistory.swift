@@ -29,8 +29,17 @@ public struct SnapHistory<Window: Hashable> {
     ///
     /// If the window was still sitting where the last snap left it, the earlier original frame is
     /// kept, so going box → box → restore returns to the frame from before the first box.
-    public mutating func recordSnap(_ window: Window, from current: CGRect, to snapped: CGRect) {
-        if let entry = entries[window], isClose(entry.snapped, current) {
+    ///
+    /// `positionSlack` widens how far the window may have moved (not resized) from its snapped
+    /// position and still count as snapped. Drag-to-snap needs it: the starting frame is read
+    /// a few points into the drag.
+    public mutating func recordSnap(
+        _ window: Window,
+        from current: CGRect,
+        to snapped: CGRect,
+        positionSlack: CGFloat = 0
+    ) {
+        if let entry = entries[window], isClose(entry.snapped, current, positionSlack: positionSlack) {
             entries[window]?.snapped = snapped
             return
         }
@@ -41,6 +50,12 @@ public struct SnapHistory<Window: Hashable> {
             }
         }
         entries[window] = Entry(original: current, snapped: snapped)
+    }
+
+    /// Call when a remembered window was moved to `snapped` from a frame that should not become
+    /// its original (for example out of full screen). Does nothing for an unknown window.
+    public mutating func updateSnapped(_ window: Window, to snapped: CGRect) {
+        entries[window]?.snapped = snapped
     }
 
     /// The frame `window` would be restored to, if any.
@@ -55,8 +70,9 @@ public struct SnapHistory<Window: Hashable> {
         return entry.original
     }
 
-    private func isClose(_ a: CGRect, _ b: CGRect) -> Bool {
-        abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance
+    private func isClose(_ a: CGRect, _ b: CGRect, positionSlack: CGFloat = 0) -> Bool {
+        let slack = max(tolerance, positionSlack)
+        return abs(a.minX - b.minX) <= slack && abs(a.minY - b.minY) <= slack
             && abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance
     }
 }
